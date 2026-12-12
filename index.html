@@ -614,7 +614,7 @@
     <div id="adminPanel" class="admin-box hidden">
       <div class="admin-head">
         <span class="admin-title">🔐 Modo Admin (solo vos ves esto)</span>
-        <button id="btnLogout" class="btn btn-sm" type="button">Salir de Admin</button>
+        <button id="btnLogout" class="btn btn-sm" type="button">Ver como público</button>
       </div>
 
       <div class="stats">
@@ -725,32 +725,6 @@
     <!-- Footer -->
     <div class="footer">
       <span id="footerText">¡Escogé tu número de la suerte! · ₡1,000 c/u</span>
-      <button id="btnOpenLogin" class="admin-trigger" type="button">🔒 Admin</button>
-    </div>
-  </div>
-
-  <!-- Admin Login Modal -->
-  <div id="loginBackdrop" class="modal-backdrop">
-    <div class="modal">
-      <div class="modal-head">
-        <h2 class="modal-title">Acceso Admin</h2>
-        <button id="loginClose" class="btn btn-sm" type="button">Cerrar</button>
-      </div>
-      <div id="loginLocalHint" class="hidden" style="margin-bottom:12px; font-size:13px; color:var(--muted);">
-        Todavía no pegaste tu configuración de Firebase en <code>index.html</code>. Podés entrar en <b>Modo Local</b> para probarlo ahora mismo.
-      </div>
-      <div id="loginFields">
-        <div class="field">
-          <label for="loginEmail">Correo de Firebase</label>
-          <input id="loginEmail" class="input" type="email" placeholder="tu@correo.com" autocomplete="username" />
-        </div>
-        <div class="field">
-          <label for="loginPass">Contraseña</label>
-          <input id="loginPass" class="input" type="password" placeholder="••••••••" autocomplete="current-password" />
-        </div>
-      </div>
-      <div id="loginErr" class="err-msg hidden"></div>
-      <button id="btnDoLogin" class="btn btn-primary" style="width:100%;" type="button">Entrar</button>
     </div>
   </div>
 
@@ -824,6 +798,9 @@
     let publicTaken = {};   // { "05": true } (visible to everyone)
     let privateEntries = {}; // { "05": { status, name, phone, note, updatedAt } } (admin only)
 
+    const adminKey = (new URLSearchParams(location.search).get("k") || "").trim();
+    const isAdminKeyValidFormat = /^[a-zA-Z0-9_-]{8,64}$/.test(adminKey);
+
     let isAdmin = false;
     let currentTab = "board";
     let peopleFilter = "all";
@@ -831,10 +808,8 @@
     let modalStatus = "paid";
 
     // Firebase references (populated if configured)
-    let fbAuth = null;
     let fbDb = null;
     let fbMod = {};
-    let unsubPrivate = null;
 
     function setSyncStatus(mode, text) {
       const dot = document.getElementById("syncDot");
@@ -891,21 +866,19 @@
     async function initBackend() {
       if (!isFirebaseConfigured) {
         loadLocal();
+        isAdmin = isAdminKeyValidFormat;
         setSyncStatus("local", "Modo local (sin Firebase aún)");
         render();
-        if (location.search.includes("admin")) openLoginModal();
         return;
       }
 
       try {
-        const [appMod, authMod, dbMod] = await Promise.all([
+        const [appMod, dbMod] = await Promise.all([
           import("https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js"),
-          import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js"),
           import("https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js")
         ]);
-        fbMod = { ...authMod, ...dbMod };
+        fbMod = dbMod;
         const app = appMod.initializeApp(FIREBASE_CONFIG);
-        fbAuth = authMod.getAuth(app);
         fbDb = dbMod.getDatabase(app);
 
         // Listen to public config & public taken numbers in real time
@@ -919,28 +892,21 @@
           publicTaken = snap.val() || {};
           setSyncStatus("live", "Sincronizado en vivo");
           render();
-        }, err => {
+        }, () => {
           setSyncStatus("local", "Error de conexión");
         });
 
-        // Auth state observer
-        authMod.onAuthStateChanged(fbAuth, user => {
-          isAdmin = Boolean(user);
-          if (unsubPrivate) { unsubPrivate(); unsubPrivate = null; }
-          if (isAdmin) {
-            unsubPrivate = dbMod.onValue(dbMod.ref(fbDb, "private/entries"), snap => {
-              privateEntries = snap.val() || {};
-              render();
-            });
-          } else {
+        // Direct Admin access via secret URL key (?k=...) with NO login screen
+        if (isAdminKeyValidFormat) {
+          dbMod.onValue(dbMod.ref(fbDb, "private/" + adminKey + "/entries"), snap => {
+            isAdmin = true;
+            privateEntries = snap.val() || {};
+            render();
+          }, () => {
+            isAdmin = false;
             privateEntries = {};
-            switchTab("board");
-          }
-          render();
-        });
-
-        if (location.search.includes("admin")) {
-          setTimeout(() => { if (!isAdmin) openLoginModal(); }, 400);
+            render();
+          });
         }
       } catch (e) {
         console.error(e);
@@ -966,7 +932,7 @@
       }
 
       const updates = {};
-      updates["private/entries/" + numKey] = entryOrNull;
+      updates["private/" + adminKey + "/entries/" + numKey] = entryOrNull;
       updates["public/taken/" + numKey] = entryOrNull ? true : null;
       await fbMod.update(fbMod.ref(fbDb), updates);
     }
@@ -991,10 +957,9 @@
         render();
         return;
       }
-      const updates = {
-        "private/entries": Object.keys(entriesObj).length ? entriesObj : null,
-        "public/taken": Object.keys(takenObj).length ? takenObj : null
-      };
+      const updates = {};
+      updates["private/" + adminKey + "/entries"] = Object.keys(entriesObj).length ? entriesObj : null;
+      updates["public/taken"] = Object.keys(takenObj).length ? takenObj : null;
       await fbMod.update(fbMod.ref(fbDb), updates);
     }
 
@@ -1021,7 +986,6 @@
       document.getElementById("adminPanel").classList.toggle("hidden", !isAdmin);
       document.getElementById("legendPublic").classList.toggle("hidden", isAdmin);
       document.getElementById("legendAdmin").classList.toggle("hidden", !isAdmin);
-      document.getElementById("btnOpenLogin").classList.toggle("hidden", isAdmin);
       document.getElementById("modeBadge").textContent = isAdmin ? "Admin activo" : "";
 
       if (!isAdmin) {
@@ -1165,51 +1129,9 @@
       });
     });
 
-    // Login Modal
-    const loginBackdrop = document.getElementById("loginBackdrop");
-    function openLoginModal() {
-      document.getElementById("loginErr").classList.add("hidden");
-      document.getElementById("loginLocalHint").classList.toggle("hidden", isFirebaseConfigured);
-      document.getElementById("loginFields").classList.toggle("hidden", !isFirebaseConfigured);
-      document.getElementById("btnDoLogin").textContent = isFirebaseConfigured ? "Entrar" : "Entrar en Modo Local";
-      loginBackdrop.classList.add("open");
-    }
-    function closeLoginModal() { loginBackdrop.classList.remove("open"); }
-    document.getElementById("btnOpenLogin").addEventListener("click", openLoginModal);
-    document.getElementById("loginClose").addEventListener("click", closeLoginModal);
-    loginBackdrop.addEventListener("click", e => { if (e.target === loginBackdrop) closeLoginModal(); });
-
-    document.getElementById("btnDoLogin").addEventListener("click", async () => {
-      if (!isFirebaseConfigured) {
-        isAdmin = true;
-        closeLoginModal();
-        render();
-        showToast("Modo Admin local activado");
-        return;
-      }
-      const email = document.getElementById("loginEmail").value.trim();
-      const pass = document.getElementById("loginPass").value;
-      const errEl = document.getElementById("loginErr");
-      errEl.classList.add("hidden");
-      try {
-        await fbMod.signInWithEmailAndPassword(fbAuth, email, pass);
-        closeLoginModal();
-        showToast("Sesión Admin iniciada");
-      } catch (err) {
-        errEl.textContent = "Correo o contraseña incorrectos.";
-        errEl.classList.remove("hidden");
-      }
-    });
-
-    document.getElementById("btnLogout").addEventListener("click", async () => {
-      if (isFirebaseConfigured && fbAuth) {
-        await fbMod.signOut(fbAuth);
-      } else {
-        isAdmin = false;
-        switchTab("board");
-        render();
-      }
-      showToast("Saliste de Modo Admin");
+    // Switch to public preview
+    document.getElementById("btnLogout").addEventListener("click", () => {
+      location.href = location.origin + location.pathname;
     });
 
     // Edit Number Modal
