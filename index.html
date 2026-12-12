@@ -175,6 +175,51 @@
       font-weight: 700;
       color: var(--copper);
     }
+    .sinpe-card {
+      margin-top: 10px;
+      background: var(--surface);
+      border: 1.5px solid var(--gold);
+      border-radius: 14px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+    }
+    .sinpe-info { min-width: 0; }
+    .sinpe-lbl {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .sinpe-num {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--espresso);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+    .sinpe-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--copper);
+      margin-top: 1px;
+    }
+    .btn-copy-sinpe {
+      border: 1.5px solid var(--gold);
+      background: #fff;
+      color: var(--espresso);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .btn-copy-sinpe:active { transform: scale(0.96); }
 
     /* Admin Banner & Controls */
     .admin-box {
@@ -605,6 +650,14 @@
               <div id="dispDate" class="badge-val dark">3 DE ENERO</div>
             </div>
           </div>
+          <div id="sinpeCard" class="sinpe-card">
+            <div class="sinpe-info">
+              <div class="sinpe-lbl">Pago por SINPE Móvil</div>
+              <div id="dispSinpeNum" class="sinpe-num">8531-6493</div>
+              <div id="dispSinpeName" class="sinpe-name">Viviana Jiménez Cubero</div>
+            </div>
+            <button id="btnCopySinpe" class="btn-copy-sinpe" type="button">Copiar</button>
+          </div>
           <div id="dispExtra" class="hero-extra hidden"></div>
         </div>
       </div>
@@ -698,7 +751,11 @@
         </div>
         <div class="field">
           <label for="cfgSinpe">SINPE Móvil (se muestra en la página y en la imagen)</label>
-          <input id="cfgSinpe" class="input" type="text" placeholder="Ej: 8888-8888" />
+          <input id="cfgSinpe" class="input" type="text" placeholder="Ej: 8531-6493" />
+        </div>
+        <div class="field">
+          <label for="cfgSinpeName">A nombre de (titular del SINPE)</label>
+          <input id="cfgSinpeName" class="input" type="text" placeholder="Ej: Viviana Jiménez Cubero" />
         </div>
         <div class="field">
           <label for="cfgMethod">Juega con (opcional)</label>
@@ -791,7 +848,8 @@
       count: 100,
       price: 1000,
       date: "3 de enero",
-      sinpe: "",
+      sinpe: "8531-6493",
+      sinpeName: "Viviana Jiménez Cubero",
       method: "",
       showNamesInExport: false
     };
@@ -884,7 +942,14 @@
         // Listen to public config & public taken numbers in real time
         dbMod.onValue(dbMod.ref(fbDb, "public/config"), snap => {
           const val = snap.val();
-          if (val && typeof val === "object") config = { ...config, ...val };
+          if (val && typeof val === "object") {
+            config = {
+              ...config,
+              ...val,
+              sinpe: val.sinpe || config.sinpe,
+              sinpeName: val.sinpeName !== undefined ? val.sinpeName : config.sinpeName
+            };
+          }
           render();
         });
 
@@ -971,12 +1036,21 @@
       document.getElementById("dispPrice").textContent = fmtColones(config.price);
       document.getElementById("dispDate").textContent = (config.date || "3 de enero").toUpperCase();
 
-      const extras = [];
-      if ((config.sinpe || "").trim()) extras.push("SINPE Móvil: " + config.sinpe.trim());
-      if ((config.method || "").trim()) extras.push("Juega con: " + config.method.trim());
+      // SINPE Card
+      const sinpeCard = document.getElementById("sinpeCard");
+      const sinpeNum = (config.sinpe || "").trim();
+      const sinpeName = (config.sinpeName || "").trim();
+      if (sinpeNum || sinpeName) {
+        document.getElementById("dispSinpeNum").textContent = sinpeNum || "";
+        document.getElementById("dispSinpeName").textContent = sinpeName ? "A nombre de: " + sinpeName : "";
+        sinpeCard.classList.remove("hidden");
+      } else {
+        sinpeCard.classList.add("hidden");
+      }
+
       const extraEl = document.getElementById("dispExtra");
-      if (extras.length) {
-        extraEl.textContent = extras.join("  •  ");
+      if ((config.method || "").trim()) {
+        extraEl.textContent = "Juega con: " + config.method.trim();
         extraEl.classList.remove("hidden");
       } else {
         extraEl.classList.add("hidden");
@@ -1000,6 +1074,7 @@
         document.getElementById("cfgPrice").value = String(config.price);
         document.getElementById("cfgDate").value = config.date || "";
         document.getElementById("cfgSinpe").value = config.sinpe || "";
+        document.getElementById("cfgSinpeName").value = config.sinpeName || "";
         document.getElementById("cfgMethod").value = config.method || "";
         document.getElementById("cfgShowNames").checked = Boolean(config.showNamesInExport);
       }
@@ -1194,6 +1269,7 @@
           price: Math.max(0, Number(document.getElementById("cfgPrice").value) || 0),
           date: document.getElementById("cfgDate").value.trim() || "3 de enero",
           sinpe: document.getElementById("cfgSinpe").value.trim(),
+          sinpeName: document.getElementById("cfgSinpeName").value.trim(),
           method: document.getElementById("cfgMethod").value.trim(),
           showNamesInExport: document.getElementById("cfgShowNames").checked
         });
@@ -1254,7 +1330,10 @@
         `📅 Sorteo: *${config.date || "3 de enero"}*`
       ];
       if ((config.method || "").trim()) lines.push(`🎲 Juega con: ${config.method.trim()}`);
-      if ((config.sinpe || "").trim()) lines.push(`📲 SINPE Móvil: *${config.sinpe.trim()}*`);
+      if ((config.sinpe || "").trim()) {
+        const sName = (config.sinpeName || "").trim();
+        lines.push(`📲 SINPE Móvil: *${config.sinpe.trim()}*${sName ? " (" + sName + ")" : ""}`);
+      }
       if (location.protocol.startsWith("http")) {
         lines.push(`🔗 Ver cuadro en vivo: ${location.origin + location.pathname}`);
       }
@@ -1280,7 +1359,9 @@
       const cols = 10;
       const W = 1080;
       const gridH = rows === 5 ? 430 : 840;
-      const H = 640 + gridH;
+      const hasSinpe = Boolean((config.sinpe || "").trim() || (config.sinpeName || "").trim());
+      const sinpeOffset = hasSinpe ? 68 : 0;
+      const H = 640 + sinpeOffset + gridH;
 
       const canvas = document.createElement("canvas");
       canvas.width = W;
@@ -1361,13 +1442,25 @@
       ctx.font = "bold 32px 'Segoe UI', Arial, sans-serif";
       ctx.fillText((config.date || "3 de enero").toUpperCase(), b2x + bw / 2, by + 76);
 
-      const extras = [];
-      if ((config.sinpe || "").trim()) extras.push("SINPE Móvil: " + config.sinpe.trim());
-      if ((config.method || "").trim()) extras.push("Juega con: " + config.method.trim());
-      if (extras.length) {
+      // SINPE banner inside exported PNG
+      if (hasSinpe) {
+        const sy = 446;
+        rrect(64, sy, W - 128, 56, 14, "#fcf8f2", "#c28a3a", 2);
+        const sNum = (config.sinpe || "").trim();
+        const sName = (config.sinpeName || "").trim();
+        const sLine = [
+          sNum ? "SINPE Móvil: " + sNum : "",
+          sName ? "A nombre de: " + sName : ""
+        ].filter(Boolean).join("   •   ");
+        ctx.fillStyle = "#2b1810";
+        ctx.font = "bold 23px 'Segoe UI', Arial, sans-serif";
+        ctx.fillText(sLine, W / 2, sy + 28);
+      }
+
+      if ((config.method || "").trim()) {
         ctx.fillStyle = "#9c622a";
-        ctx.font = "bold 20px 'Segoe UI', Arial, sans-serif";
-        ctx.fillText(extras.join("  •  "), rcx, 444);
+        ctx.font = "bold 19px 'Segoe UI', Arial, sans-serif";
+        ctx.fillText("Juega con: " + config.method.trim(), rcx, 434);
       }
 
       const headingText = availCount === keys.length
@@ -1375,9 +1468,9 @@
         : `QUEDAN ${availCount} NÚMEROS DISPONIBLES`;
       ctx.fillStyle = "#9c622a";
       ctx.font = "bold 22px 'Segoe UI', Arial, sans-serif";
-      ctx.fillText(headingText, W / 2, 484);
+      ctx.fillText(headingText, W / 2, 484 + sinpeOffset);
 
-      const gx = 64, gy = 514, gw = W - 128, cgap = 10;
+      const gx = 64, gy = 514 + sinpeOffset, gw = W - 128, cgap = 10;
       const cw = (gw - cgap * (cols - 1)) / cols;
       const ch = (gridH - cgap * (rows - 1)) / rows;
 
@@ -1458,6 +1551,16 @@
         setTimeout(() => URL.revokeObjectURL(url), 1500);
         showToast("Imagen PNG descargada");
       }, "image/png");
+    });
+
+    document.getElementById("btnCopySinpe").addEventListener("click", async () => {
+      const digits = (config.sinpe || "85316493").replace(/\D/g, "");
+      try {
+        await navigator.clipboard.writeText(digits);
+        showToast("Número SINPE copiado: " + digits);
+      } catch {
+        prompt("Copiá el número SINPE:", digits);
+      }
     });
 
     initBackend();
