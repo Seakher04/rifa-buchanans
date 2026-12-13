@@ -764,6 +764,10 @@
           <input id="cfgMethod" class="input" type="text" placeholder="Ej: Lotería Nacional / Nuevos Tiempos" />
         </div>
         <div class="field">
+          <label for="cfgDogTitle">Título superior (imagen perrita)</label>
+          <input id="cfgDogTitle" class="input" type="text" placeholder="RIFA SOLIDARIA  •  ¡CADA NÚMERO AYUDA!" />
+        </div>
+        <div class="field">
           <label for="cfgDogMsg">Mensaje para la imagen de la perrita</label>
           <input id="cfgDogMsg" class="input" type="text" placeholder="Con tu número nos ayudás a darle el cuidado que necesita" />
         </div>
@@ -860,6 +864,7 @@
       sinpe: "8531-6493",
       sinpeName: "Viviana Jiménez Cubero",
       method: "",
+      dogTitle: "RIFA SOLIDARIA  •  ¡CADA NÚMERO AYUDA!",
       dogMsg: "Con tu número nos ayudás a darle el cuidado que necesita",
       showNamesInExport: false
     };
@@ -958,6 +963,7 @@
               ...val,
               sinpe: val.sinpe || config.sinpe,
               sinpeName: val.sinpeName !== undefined ? val.sinpeName : config.sinpeName,
+              dogTitle: val.dogTitle !== undefined ? val.dogTitle : config.dogTitle,
               dogMsg: val.dogMsg !== undefined ? val.dogMsg : config.dogMsg
             };
           }
@@ -1087,6 +1093,7 @@
         document.getElementById("cfgSinpe").value = config.sinpe || "";
         document.getElementById("cfgSinpeName").value = config.sinpeName || "";
         document.getElementById("cfgMethod").value = config.method || "";
+        document.getElementById("cfgDogTitle").value = config.dogTitle || "";
         document.getElementById("cfgDogMsg").value = config.dogMsg || "";
         document.getElementById("cfgShowNames").checked = Boolean(config.showNamesInExport);
       }
@@ -1283,6 +1290,7 @@
           sinpe: document.getElementById("cfgSinpe").value.trim(),
           sinpeName: document.getElementById("cfgSinpeName").value.trim(),
           method: document.getElementById("cfgMethod").value.trim(),
+          dogTitle: document.getElementById("cfgDogTitle").value.trim() || "RIFA SOLIDARIA  •  ¡CADA NÚMERO AYUDA!",
           dogMsg: document.getElementById("cfgDogMsg").value.trim() || "Con tu número nos ayudás a darle el cuidado que necesita",
           showNamesInExport: document.getElementById("cfgShowNames").checked
         });
@@ -1579,7 +1587,7 @@
       rrect(64, 58, W - 128, 56, 28, "#fcf8f2", "#c28a3a", 2);
       ctx.fillStyle = "#9c622a";
       ctx.font = "bold 25px 'Segoe UI', Arial, sans-serif";
-      ctx.fillText("RIFA SOLIDARIA  •  ¡AYUDANOS A CUIDARLA!", W / 2, 86);
+      ctx.fillText((config.dogTitle || "RIFA SOLIDARIA  •  ¡CADA NÚMERO AYUDA!").toUpperCase(), W / 2, 86);
 
       // Left: Rounded dog portrait
       const dogX = 64, dogY = 138, dogS = 276;
@@ -1772,7 +1780,7 @@
       exportCanvasImage(
         buildDogPosterCanvas(),
         "rifa_buchanans_18_solidaria.png",
-        `Rifa solidaria 🐾 ¡Ayudanos a cuidarla! ${fmtColones(config.price)} c/u · Sorteo ${config.date || "3 de enero"}`
+        `Rifa solidaria 🐾 ¡Cada número ayuda! ${fmtColones(config.price)} c/u · Sorteo ${config.date || "3 de enero"}`
       );
     });
 
